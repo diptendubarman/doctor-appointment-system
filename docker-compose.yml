@@ -1,0 +1,61 @@
+services:
+  # nginx: serves public/ (the only web root) and sends .php requests to the app container.
+  web:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80" # The app is available at http://localhost:8080
+    volumes:
+      - ./public:/var/www/html/public:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+
+  # PHP-FPM: runs the application. Applies pending migrations on start.
+  app:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    environment:
+      DB_HOST: db
+      DB_USER: user
+      DB_PASSWORD: password
+      DB_NAME: appointto
+      TZ: Asia/Kolkata
+    volumes:
+      - .:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: appointto
+      MARIADB_USER: user
+      MARIADB_PASSWORD: password
+      MARIADB_AUTO_UPGRADE: "1"
+    ports:
+      - "127.0.0.1:3306:3306" # Only reachable from this computer
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: [ "CMD", "healthcheck.sh", "--connect", "--innodb_initialized" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  adminer:
+    image: adminer:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:8080" # Database admin UI at http://localhost:8081 (this computer only)
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db_data:

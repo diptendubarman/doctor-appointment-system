@@ -1,0 +1,22 @@
+# Fallback for Apache hosts where the document root cannot be set to public/
+# (e.g. shared hosting): every request is served from public/, so app/, bin/,
+# .env and the SQL files can never be requested. Needs mod_rewrite.
+#
+# When the document root already is public/ (recommended), Apache may still read
+# this file; the first rule then leaves the request alone.
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Already inside public/ (document root = public/, or after the rule below): stop.
+    RewriteRule ^public(/|$) - [L]
+
+    # Everything else is served from public/.
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+# Even without mod_rewrite, never serve secrets or server files.
+# (app/ and bin/ also have their own "Require all denied".)
+<FilesMatch "(^\.|^env$|\.(sql|md|yml|yaml|ini|conf|log|sh)$|^Dockerfile$)">
+    Require all denied
+</FilesMatch>

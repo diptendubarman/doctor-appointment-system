@@ -1,0 +1,7 @@
+# Server-specific settings (see the env template)
+.env
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

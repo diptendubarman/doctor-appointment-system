@@ -1,0 +1,23 @@
+# Apache settings for the web root (public/). Needs "AllowOverride All" (or FileInfo Options Indexes AuthConfig).
+# Everything outside public/ (app/, bin/, .env, the SQL files) is never served.
+
+Options -Indexes
+DirectoryIndex index.html index.php
+
+# /login.php/anything is a 404 (as on nginx), not login.php with extra path info.
+AcceptPathInfo Off
+
+# Hidden files such as .htaccess or .user.ini.
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# Long-lived caching for static files.
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 7 days"
+    ExpiresByType image/svg+xml "access plus 7 days"
+    ExpiresByType image/png "access plus 7 days"
+    ExpiresByType image/jpeg "access plus 7 days"
+    ExpiresByType font/woff2 "access plus 30 days"
+</IfModule>

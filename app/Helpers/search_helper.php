@@ -61,6 +61,7 @@ function search_all(string $role, array $account, string $q, int $limit = 5): ar
         return [];
     }
 
+    refresh_recurring_schedules();
     $like = '%' . like_escape($q) . '%';
     $date = parse_date($q) ?? '';
     $groups = [];
@@ -190,7 +191,7 @@ function search_all(string $role, array $account, string $q, int $limit = 5): ar
                      FROM schedules
                      INNER JOIN doctors ON doctors.doctor_id = schedules.doctor_id
                      LEFT JOIN specialties ON specialties.specialty_id = doctors.specialty_id
-                     WHERE schedules.schedule_date >= ?
+                     WHERE schedules.is_active = 1 AND schedules.schedule_date >= ?
                        AND (schedules.title LIKE ? OR doctors.doctor_name LIKE ? OR specialties.specialty_name LIKE ? OR schedules.schedule_date = ?)
                      ORDER BY schedules.schedule_date, schedules.schedule_time LIMIT ' . $limit,
                     'sssss',

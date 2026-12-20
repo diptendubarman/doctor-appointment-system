@@ -63,7 +63,10 @@ layout_start($role, 'today.php', $account, "Today's Overview");
                             if ($role === ROLE_ADMIN && $data['doctorId'] !== null) $query['doctor_id'] = $data['doctorId'];
                         ?>
                             <tr>
-                                <td style="font-weight:600"><?php echo hs($session['title'], 30); ?></td>
+                                <td style="font-weight:600">
+                                    <?php echo hs($session['title'], 30); ?>
+                                    <?php if (!$session['is_active']): ?><br><small>Inactive</small><?php endif; ?>
+                                </td>
                                 <td><?php echo hs($session['doctor_name'], 25); ?></td>
                                 <td><?php echo h(fmt_time($session['schedule_time'])); ?></td>
                                 <td><?php echo $booked; ?> / <?php echo (int) $session['maximum_patients']; ?></td>

@@ -252,12 +252,15 @@ function insert_patient(array $clean): int
  */
 function reserve_appointment(int $patient_id, int $schedule_id): array
 {
-    $session = db_one('SELECT schedule_date, maximum_patients, doctor_id FROM schedules WHERE schedule_id = ? FOR UPDATE', 'i', [$schedule_id]);
+    $session = db_one('SELECT schedule_date, maximum_patients, doctor_id, is_active FROM schedules WHERE schedule_id = ? FOR UPDATE', 'i', [$schedule_id]);
     if ($session === null) {
         return [null, 'This session could not be found.', null];
     }
     if ($session['schedule_date'] < today()) {
         return [null, 'This session has already taken place.', null];
+    }
+    if (!$session['is_active']) {
+        return [null, 'This session is closed to new bookings.', null];
     }
     if (db_value('SELECT COUNT(*) FROM appointments WHERE schedule_id = ? AND patient_id = ?', 'ii', [$schedule_id, $patient_id])) {
         return [null, 'This patient has already booked this session.', null];
@@ -300,11 +303,12 @@ function book_session(int $patient_id, int $schedule_id): array
 /** <option> list of upcoming sessions that still have free slots. */
 function open_session_options(?int $selected = null): string
 {
+    refresh_recurring_schedules();
     $rows = db_all(
         'SELECT schedules.schedule_id, schedules.title, schedules.schedule_date, schedules.schedule_time, schedules.maximum_patients, doctors.doctor_name,
                 (SELECT COUNT(*) FROM appointments WHERE appointments.schedule_id = schedules.schedule_id) AS booked
          FROM schedules INNER JOIN doctors ON doctors.doctor_id = schedules.doctor_id
-         WHERE schedules.schedule_date >= ?
+         WHERE schedules.is_active = 1 AND schedules.schedule_date >= ?
          ORDER BY schedules.schedule_date, schedules.schedule_time',
         's',
         [today()]
@@ -522,6 +526,7 @@ function session_details_popup(int $schedule_id, string $closeHref, ?int $onlyDo
                     ' . detail_row('Doctor', h($session['doctor_name'])) . '
                     ' . detail_row('Scheduled Date', h(fmt_date($session['schedule_date']))) . '
                     ' . detail_row('Scheduled Time', h(fmt_time($session['schedule_time']))) . '
+                    ' . detail_row('Schedule Status', $session['is_active'] ? 'Active' : 'Inactive') . '
                 </dl>
                 <h3 class="popup-section-title">Registered patients <span>' . count($patients) . ' / ' . (int) $session['maximum_patients'] . '</span></h3>
                 <table class="sub-table data-table popup-table" border="0">

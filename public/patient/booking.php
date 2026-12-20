@@ -28,6 +28,8 @@ if ($session === null) {
     $problem = 'This session has already taken place.';
 } elseif ($existing !== null) {
     $problem = 'You have already booked this session. Your appointment number is ' . (int) $existing['appointment_number'] . '.';
+} elseif (!$session['is_active']) {
+    $problem = 'This session is closed to new bookings.';
 } elseif ((int) $session['booked'] >= (int) $session['maximum_patients']) {
     $problem = 'Sorry, this session is fully booked. Please choose another session.';
 }

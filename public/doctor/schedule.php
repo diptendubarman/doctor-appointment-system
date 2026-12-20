@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../app/bootstrap.php';
 $account = require_role(ROLE_DOCTOR);
+refresh_recurring_schedules();
 $doctor_id = $account['id'];
 
 $filterDate = parse_date(get_str('schedule_date'));
@@ -18,7 +19,7 @@ if ($filterDate !== null) {
 }
 $pager = paginate((int) db_value('SELECT COUNT(*)' . $from, $types, $params));
 $sessions = db_all(
-    'SELECT schedules.schedule_id, schedules.title, schedules.schedule_date, schedules.schedule_time, schedules.maximum_patients,
+    'SELECT schedules.schedule_id, schedules.title, schedules.schedule_date, schedules.schedule_time, schedules.maximum_patients, schedules.is_active,
             (SELECT COUNT(*) FROM appointments WHERE appointments.schedule_id = schedules.schedule_id) AS booked'
         . $from . $order . sql_limit($pager),
     $types,
@@ -53,7 +54,10 @@ layout_start(ROLE_DOCTOR, 'schedule.php', $account, 'My Sessions');
                                     <?php echo empty_row(4, "We couldn't find any sessions!", 'schedule.php', 'Show all Sessions'); ?>
                                     <?php else: foreach ($sessions as $row): $sid = (int) $row['schedule_id']; ?>
                                         <tr>
-                                            <td> &nbsp;<?php echo hs($row['title'], 30); ?></td>
+                                            <td>
+                                                <?php echo hs($row['title'], 30); ?>
+                                                <?php if (!$row['is_active']): ?><br><small>Inactive</small><?php endif; ?>
+                                            </td>
                                             <td style="text-align:center;"><?php echo h(fmt_date($row['schedule_date']) . ' ' . fmt_time($row['schedule_time'])); ?></td>
                                             <td style="text-align:center;"><?php echo (int) $row['booked'] . ' / ' . (int) $row['maximum_patients']; ?></td>
                                             <td>

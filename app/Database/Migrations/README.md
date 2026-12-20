@@ -1,12 +1,7 @@
 # AppointTo database migrations
 
-The database has one fresh initial migration:
-
-```text
-20261219000000_create_initial_database.php
-```
-
-It creates the complete current schema for `web_users`, `admins`, `specialties`, `doctors`, `patients`, `schedules`, `appointments` and `payments`.
+- `20261219000000_create_initial_database.php` creates the base schema.
+- `20261220000000_add_recurring_schedules.sql` adds daily and weekly series and session deactivation. Existing sessions keep their bookings and start as active one-time sessions.
 
 Run:
 

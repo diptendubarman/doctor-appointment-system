@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../app/bootstrap.php';
 $account = require_role(ROLE_PATIENT);
+refresh_recurring_schedules();
 
 $today = today();
 $keyword = get_str('search');
@@ -9,7 +10,7 @@ $filterDate = parse_date(get_str('schedule_date'));
 $from = ' FROM schedules
         INNER JOIN doctors ON schedules.doctor_id = doctors.doctor_id
         LEFT JOIN specialties ON specialties.specialty_id = doctors.specialty_id
-        WHERE schedules.schedule_date >= ?';
+        WHERE schedules.is_active = 1 AND schedules.schedule_date >= ?';
 
 $types = 's';
 $params = [$today];

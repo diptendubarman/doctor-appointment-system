@@ -136,6 +136,7 @@ function consultation_actions(array $row, string $returnTo = 'appointments'): st
 /** Today's sessions with counts, plus a paginated appointment queue. */
 function today_consultation_data(string $role, array $account): array
 {
+    refresh_recurring_schedules();
     $doctorId = consultation_doctor_scope($role, $account);
     if ($doctorId === null) {
         $doctorId = get_int('doctor_id') ?: null;
@@ -148,23 +149,24 @@ function today_consultation_data(string $role, array $account): array
         $types .= 'i';
         $params[] = $doctorId;
     }
+    $sessionScope = $scope . ' AND (schedules.is_active = 1 OR EXISTS (SELECT 1 FROM appointments AS booked WHERE booked.schedule_id = schedules.schedule_id))';
     $summary = db_one(
         "SELECT COUNT(DISTINCT schedules.schedule_id) AS sessions, COUNT(appointments.appointment_id) AS appointments,
                 COALESCE(SUM(appointments.consultation_status = 'scheduled'), 0) AS scheduled,
                 COALESCE(SUM(appointments.consultation_status = 'completed'), 0) AS completed
-         FROM schedules LEFT JOIN appointments ON appointments.schedule_id = schedules.schedule_id WHERE $scope",
+         FROM schedules LEFT JOIN appointments ON appointments.schedule_id = schedules.schedule_id WHERE $sessionScope",
         $types, $params
     );
-    $sessionCount = (int) db_value("SELECT COUNT(*) FROM schedules WHERE $scope", $types, $params);
+    $sessionCount = (int) db_value("SELECT COUNT(*) FROM schedules WHERE $sessionScope", $types, $params);
     $sessionsPage = max(1, min(get_int('sessions_page') ?: 1, max(1, (int) ceil($sessionCount / 10))));
     $sessions = db_all(
-        "SELECT schedules.schedule_id, schedules.title, schedules.schedule_time, schedules.maximum_patients, doctors.doctor_name,
+        "SELECT schedules.schedule_id, schedules.title, schedules.schedule_time, schedules.maximum_patients, schedules.is_active, doctors.doctor_name,
                 COUNT(appointments.appointment_id) AS booked,
                 COALESCE(SUM(appointments.consultation_status = 'completed'), 0) AS completed
          FROM schedules INNER JOIN doctors ON doctors.doctor_id = schedules.doctor_id
          LEFT JOIN appointments ON appointments.schedule_id = schedules.schedule_id
-         WHERE $scope
-         GROUP BY schedules.schedule_id, schedules.title, schedules.schedule_time, schedules.maximum_patients, doctors.doctor_name
+         WHERE $sessionScope
+         GROUP BY schedules.schedule_id, schedules.title, schedules.schedule_time, schedules.maximum_patients, schedules.is_active, doctors.doctor_name
          ORDER BY schedules.schedule_time, schedules.schedule_id LIMIT 10 OFFSET " . (($sessionsPage - 1) * 10),
         $types, $params
     );

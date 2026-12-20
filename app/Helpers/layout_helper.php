@@ -626,7 +626,7 @@ function popup_message(string $title, string $bodyHtml, string $okHref): string
  * Confirmation popup whose "Yes" button POSTs to $actionUrl with a CSRF token.
  * $bodyHtml must already be escaped.
  */
-function popup_confirm(string $title, string $bodyHtml, string $actionUrl, array $hidden, string $cancelHref): string
+function popup_confirm(string $title, string $bodyHtml, string $actionUrl, array $hidden, string $cancelHref, string $submitLabel = 'Yes'): string
 {
     $fields = csrf_field();
     foreach ($hidden as $name => $value) {
@@ -637,7 +637,7 @@ function popup_confirm(string $title, string $bodyHtml, string $actionUrl, array
         . popup_close(
             '<a href="' . h($cancelHref) . '" class="btn btn-primary-soft">No</a>
                 <form action="' . h($actionUrl) . '" method="post" class="inline">' . $fields . '
-                    <button type="submit" class="btn btn-danger">Yes</button>
+                    <button type="submit" class="btn btn-danger">' . h($submitLabel) . '</button>
                 </form>'
         );
 }

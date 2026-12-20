@@ -26,7 +26,7 @@ cd doctor-appointment-system
 docker compose up -d --build
 ```
 
-The app container applies the fresh initial migration and runs the init seeder automatically. Open http://localhost:8080.
+The app container applies pending migrations and runs the init seeder automatically. Open http://localhost:8080.
 
 ### XAMPP / WAMP
 
@@ -57,10 +57,11 @@ Change these passwords before production use.
 
 ## Database and seeders
 
-The fresh current schema is in one PHP initial migration:
+The database schema is built from these migrations:
 
 ```text
 app/Database/Migrations/20261219000000_create_initial_database.php
+app/Database/Migrations/20261220000000_add_recurring_schedules.sql
 ```
 
 There are two PHP seeders:
@@ -117,7 +118,7 @@ All updated screenshots are included below.
 | --- | --- |
 | `public/` | Web root |
 | `app/` | Configuration, helpers, views and database code |
-| `app/Database/Migrations/` | Fresh initial database migration |
+| `app/Database/Migrations/` | Database schema migrations |
 | `app/Database/Seeders/` | Init and demo PHP seeders |
 | `bin/migrate.php` | Migration runner |
 | `bin/seed.php` | Seeder CLI |

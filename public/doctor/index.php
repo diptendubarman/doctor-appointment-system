@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../app/bootstrap.php';
 $account = require_role(ROLE_DOCTOR);
+refresh_recurring_schedules();
 $doctor_id = $account['id'];
 
 $today = today();
@@ -17,11 +18,11 @@ $newBookingCount = (int) db_value(
     'is',
     [$doctor_id, $today]
 );
-$todaySessionCount = (int) db_value('SELECT COUNT(*) FROM schedules WHERE doctor_id = ? AND schedule_date = ?', 'is', [$doctor_id, $today]);
+$todaySessionCount = (int) db_value('SELECT COUNT(*) FROM schedules WHERE doctor_id = ? AND is_active = 1 AND schedule_date = ?', 'is', [$doctor_id, $today]);
 
 $upcomingSessions = db_all(
     'SELECT title, schedule_date, schedule_time FROM schedules
-     WHERE doctor_id = ? AND schedule_date BETWEEN ? AND ?
+     WHERE doctor_id = ? AND is_active = 1 AND schedule_date BETWEEN ? AND ?
      ORDER BY schedule_date ASC, schedule_time ASC',
     'iss',
     [$doctor_id, $today, $nextweek]

@@ -9,9 +9,13 @@ $values = [
     'maximum_patients' => post_str('maximum_patients'),
     'date' => post_str('date'),
     'time' => post_str('time'),
+    'frequency' => isset($_POST['frequency']) ? post_str('frequency') : 'once',
+    'weekdays' => is_array($_POST['weekdays'] ?? null) ? $_POST['weekdays'] : [],
 ];
 $date = parse_date($values['date']);
 $time = parse_time($values['time']);
+$frequency = $values['frequency'];
+$weekdays = schedule_weekday_mask($values['weekdays']);
 $maximum_patients = ctype_digit($values['maximum_patients']) ? (int) $values['maximum_patients'] : 0;
 
 $error = null;
@@ -25,7 +29,11 @@ if ($values['title'] === '' || mb_strlen($values['title']) > 255) {
     $error = 'Please choose a session date from today onwards.';
 } elseif ($time === null) {
     $error = 'Please enter a valid session time.';
-} elseif ($date === today() && $time < date('H:i:s')) {
+} elseif (!in_array($frequency, ['once', 'daily', 'weekly'], true)) {
+    $error = 'Please choose how often this session runs.';
+} elseif ($frequency === 'weekly' && $weekdays === 0) {
+    $error = 'Please select at least one weekday for the weekly schedule.';
+} elseif ($frequency === 'once' && $date === today() && $time < date('H:i:s')) {
     $error = 'That time has already passed today.';
 }
 
@@ -34,11 +42,15 @@ if ($error !== null) {
     redirect('schedule.php?action=add-session');
 }
 
-db_exec(
-    'INSERT INTO schedules (doctor_id, title, schedule_date, schedule_time, maximum_patients) VALUES (?, ?, ?, ?, ?)',
-    'isssi',
-    [$values['doctor_id'], $values['title'], $date, $time, $maximum_patients]
-);
+if ($frequency === 'once') {
+    db_exec('INSERT INTO schedules (doctor_id, title, schedule_date, schedule_time, maximum_patients) VALUES (?, ?, ?, ?, ?)',
+        'isssi', [$values['doctor_id'], $values['title'], $date, $time, $maximum_patients]);
+} else {
+    create_recurring_schedule($values['doctor_id'], $values['title'], $date, $time, $maximum_patients, $frequency,
+        $frequency === 'weekly' ? $weekdays : 0);
+    flash_set('schedule_notice', 'Recurring schedule added. Sessions open for booking up to ' . RECURRING_BOOKING_DAYS . ' days at a time.');
+    redirect('schedule-series.php');
+}
 
 flash_set('session_title', $values['title']);
 redirect('schedule.php?action=session-added');

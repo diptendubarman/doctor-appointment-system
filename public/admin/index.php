@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../app/bootstrap.php';
 $account = require_role(ROLE_ADMIN);
+refresh_recurring_schedules();
 
 $today = today();
 $nextweek = date('Y-m-d', strtotime('+1 week'));
@@ -11,7 +12,7 @@ const DASHBOARD_PREVIEW_ROWS = 20;
 $doctorCount = (int) db_value('SELECT COUNT(*) FROM doctors');
 $patientCount = (int) db_value('SELECT COUNT(*) FROM patients');
 $newBookingCount = (int) db_value('SELECT COUNT(*) FROM appointments INNER JOIN schedules ON schedules.schedule_id = appointments.schedule_id WHERE schedules.schedule_date >= ?', 's', [$today]);
-$todaySessionCount = (int) db_value('SELECT COUNT(*) FROM schedules WHERE schedule_date = ?', 's', [$today]);
+$todaySessionCount = (int) db_value('SELECT COUNT(*) FROM schedules WHERE is_active = 1 AND schedule_date = ?', 's', [$today]);
 
 
 $upcomingAppointments = db_all(
@@ -30,7 +31,7 @@ $upcomingAppointments = db_all(
 $upcomingSessions = db_all(
     'SELECT schedules.title, doctors.doctor_name, schedules.schedule_date, schedules.schedule_time
      FROM schedules INNER JOIN doctors ON schedules.doctor_id = doctors.doctor_id
-     WHERE schedules.schedule_date BETWEEN ? AND ?
+     WHERE schedules.is_active = 1 AND schedules.schedule_date BETWEEN ? AND ?
      ORDER BY schedules.schedule_date ASC, schedules.schedule_time ASC, schedules.schedule_id
      LIMIT ' . DASHBOARD_PREVIEW_ROWS,
     'ss',

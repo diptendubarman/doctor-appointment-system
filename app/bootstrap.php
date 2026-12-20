@@ -11,6 +11,7 @@
 require_once __DIR__ . '/Config/config.php';
 require_once APPPATH . 'Database/connection.php';
 require_once APPPATH . 'Helpers/app_helper.php';
+require_once APPPATH . 'Helpers/schedule_helper.php';
 require_once APPPATH . 'Helpers/layout_helper.php';
 require_once APPPATH . 'Helpers/accounts_helper.php';
 require_once APPPATH . 'Helpers/search_helper.php';

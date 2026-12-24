@@ -194,7 +194,7 @@ function today_consultation_data(string $role, array $account): array
         "SELECT appointments.*, COALESCE(payments.payment_status, 'pending') AS payment_status,
                 payments.payment_amount, payments.payment_collected_at,
                 schedules.title, schedules.schedule_date, schedules.schedule_time, doctors.doctor_name, patients.patient_name"
-        . $from . ' ORDER BY schedules.schedule_time, schedules.schedule_id, appointments.appointment_number' . sql_limit($pager),
+        . $from . ' ORDER BY schedules.schedule_time, schedules.schedule_id, (appointments.appointment_number IS NULL), appointments.appointment_number' . sql_limit($pager),
         $queueTypes, $queueParams
     );
     return compact('doctorId', 'summary', 'sessions', 'sessionCount', 'sessionsPage', 'scheduleId', 'status', 'pager', 'appointments');

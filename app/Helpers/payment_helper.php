@@ -12,6 +12,70 @@ function create_consultation_payment(int $appointmentId): void
         ON DUPLICATE KEY UPDATE appointment_id = VALUES(appointment_id)", 'i', [$appointmentId]);
 }
 
+/** Record the full consultation fee before a visit and assign its session token. */
+function record_advance_payment(string $role, int $appointmentId): ?string
+{
+    if ($role !== ROLE_ADMIN) {
+        return 'Only an administrator can confirm an advance payment.';
+    }
+    if ($appointmentId <= 0) {
+        return 'Please choose a valid appointment.';
+    }
+
+    db()->begin_transaction();
+    try {
+        // Lock the appointment first, matching consultation completion. Then lock
+        // the session to serialize token allocation with other advance payments.
+        $row = db_one('SELECT appointment_id, schedule_id, appointment_number, consultation_status, consultation_fee
+            FROM appointments WHERE appointment_id = ? FOR UPDATE', 'i', [$appointmentId]);
+        if ($row === null) {
+            db()->rollback();
+            return 'This appointment could not be found.';
+        }
+        $session = db_one('SELECT schedule_date, doctor_id FROM schedules WHERE schedule_id = ? FOR UPDATE', 'i', [(int) $row['schedule_id']]);
+        if ($session === null) {
+            db()->rollback();
+            return 'This session could not be found.';
+        }
+        if ($row['consultation_status'] !== 'scheduled' || $session['schedule_date'] < today()) {
+            db()->rollback();
+            return 'Advance payment can only be recorded for an upcoming appointment.';
+        }
+        if ((float) $row['consultation_fee'] <= 0) {
+            db()->rollback();
+            return 'No advance payment is required for this appointment.';
+        }
+
+        $payment = db_one('SELECT payment_id, payment_status, payment_amount FROM payments WHERE appointment_id = ? FOR UPDATE', 'i', [$appointmentId]);
+        if ($payment !== null && $payment['payment_status'] === 'paid'
+            && (float) $payment['payment_amount'] < (float) $row['consultation_fee']) {
+            db()->rollback();
+            return 'The recorded payment is below the full consultation fee, so no token was issued.';
+        }
+        $number = $row['appointment_number'] === null
+            ? (int) db_value('SELECT COALESCE(MAX(appointment_number), 0) + 1 FROM appointments WHERE schedule_id = ?', 'i', [(int) $row['schedule_id']])
+            : (int) $row['appointment_number'];
+        $now = date('Y-m-d H:i:s');
+
+        if ($payment === null) {
+            db_exec("INSERT INTO payments (appointment_id, doctor_id, payment_amount, payment_status, payment_created_at, payment_collected_at)
+                VALUES (?, ?, ?, 'paid', ?, ?)", 'iisss', [$appointmentId, (int) $session['doctor_id'], (string) $row['consultation_fee'], $now, $now]);
+        } elseif ($payment['payment_status'] !== 'paid') {
+            db_exec("UPDATE payments SET doctor_id = ?, payment_amount = ?, payment_status = 'paid', payment_created_at = ?, payment_collected_at = ?
+                WHERE payment_id = ?", 'isssi', [(int) $session['doctor_id'], (string) $row['consultation_fee'], $now, $now, (int) $payment['payment_id']]);
+        }
+
+        if ($row['appointment_number'] === null) {
+            db_exec('UPDATE appointments SET appointment_number = ? WHERE appointment_id = ?', 'ii', [$number, $appointmentId]);
+        }
+        db()->commit();
+        return null;
+    } catch (Throwable $error) {
+        db()->rollback();
+        throw $error;
+    }
+}
+
 function appointment_payment_due(int $appointmentId): bool
 {
     return (bool) db_value("SELECT COUNT(*) FROM payments INNER JOIN appointments ON appointments.appointment_id = payments.appointment_id
@@ -39,6 +103,51 @@ function payment_collection_link(array $row): string
     $query['action'] = 'collect';
     $query['id'] = (int) $row['appointment_id'];
     return '<a class="btn btn-primary-soft button-icon btn-collect" href="?' . h(http_build_query($query)) . '">Collect ' . h(fmt_fee($row['payment_amount'] ?? $row['consultation_fee'])) . '</a>';
+}
+
+/** Admin action for a future general appointment whose advance is unpaid. */
+function advance_payment_link(array $row): string
+{
+    if ($row['consultation_status'] !== 'scheduled' || $row['appointment_number'] !== null
+        || ($row['payment_status'] ?? 'pending') === 'paid' || (float) $row['consultation_fee'] <= 0
+        || (isset($row['schedule_date']) && $row['schedule_date'] < today())) {
+        return '';
+    }
+    return '<a href="?action=advance&amp;id=' . (int) $row['appointment_id'] . '" class="btn btn-primary-soft button-icon">Record advance</a>';
+}
+
+/** Prompt an administrator to confirm the full advance was received. */
+function admin_advance_payment_prompt(string $closeHref): string
+{
+    if (get_str('action') !== 'advance') {
+        return '';
+    }
+    $appointmentId = get_int('id');
+    $row = db_one("SELECT appointments.*, COALESCE(payments.payment_status, 'pending') AS payment_status,
+            patients.patient_name, schedules.title, schedules.schedule_date, schedules.schedule_time, doctors.doctor_name
+        FROM appointments
+        LEFT JOIN payments ON payments.appointment_id = appointments.appointment_id
+        INNER JOIN patients ON patients.patient_id = appointments.patient_id
+        INNER JOIN schedules ON schedules.schedule_id = appointments.schedule_id
+        INNER JOIN doctors ON doctors.doctor_id = schedules.doctor_id
+        WHERE appointments.appointment_id = ?", 'i', [$appointmentId]);
+    if ($row === null || $row['consultation_status'] !== 'scheduled' || $row['appointment_number'] !== null
+        || $row['payment_status'] === 'paid' || (float) $row['consultation_fee'] <= 0
+        || $row['schedule_date'] < today()) {
+        return popup_message('Advance payment unavailable', 'This appointment cannot receive an advance token.', $closeHref);
+    }
+
+    return popup_form_open($closeHref, 'Confirm advance payment', 'record-advance.php', null, 'md', 'Issue token after payment')
+        . '<input type="hidden" name="appointment_id" value="' . (int) $row['appointment_id'] . '">'
+        . '<dl class="detail-list">'
+        . detail_row('Patient', h($row['patient_name']))
+        . detail_row('Doctor', h($row['doctor_name']))
+        . detail_row('Session', h($row['title']))
+        . detail_row('Session date', h(fmt_date($row['schedule_date']) . ' at ' . fmt_time($row['schedule_time'])))
+        . detail_row('Advance amount', '<strong>' . h(fmt_fee($row['consultation_fee'])) . '</strong>')
+        . '</dl><p>Confirm only after the full consultation fee has been received. The next available token will then be assigned.</p>'
+        . '<label class="payment-receipt-confirmation"><input type="checkbox" name="payment_received" value="1" required> I have received ' . h(fmt_fee($row['consultation_fee'])) . '</label>'
+        . popup_form_close($closeHref, 'Confirm payment and issue token');
 }
 
 /** No amount is accepted from the browser; the booking's fee is authoritative. */

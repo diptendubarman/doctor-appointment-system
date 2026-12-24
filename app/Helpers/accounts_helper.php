@@ -244,11 +244,12 @@ function insert_patient(array $clean): int
 /* ------------------------------------------------------------------ */
 
 /**
- * Reserve the next appointment number in a session for a patient.
+ * Reserve a general appointment in a session for a patient.
  * Must be called inside a transaction: the session row is locked so two bookings
- * at the same moment cannot get the same number or exceed the session's limit.
+ * at the same moment cannot exceed the session's limit. Tokens are assigned only
+ * after the clinic confirms full advance payment.
  * The doctor's current fee is recorded on the booking.
- * Returns [appointment number, null, fee] or [null, error message, null].
+ * Returns [null, null, fee] or [null, error message, null].
  */
 function reserve_appointment(int $patient_id, int $schedule_id): array
 {
@@ -269,14 +270,13 @@ function reserve_appointment(int $patient_id, int $schedule_id): array
     if ($booked >= (int) $session['maximum_patients']) {
         return [null, 'Sorry, this session is fully booked.', null];
     }
-    $appointment_number = (int) db_value('SELECT COALESCE(MAX(appointment_number), 0) + 1 FROM appointments WHERE schedule_id = ?', 'i', [$schedule_id]);
     $fee = (string) db_value('SELECT consultation_fee FROM doctors WHERE doctor_id = ?', 'i', [(int) $session['doctor_id']]);
     db_exec(
-        'INSERT INTO appointments (patient_id, appointment_number, schedule_id, booking_date, consultation_fee) VALUES (?, ?, ?, ?, ?)',
-        'iiiss',
-        [$patient_id, $appointment_number, $schedule_id, today(), $fee]
+        'INSERT INTO appointments (patient_id, appointment_number, schedule_id, booking_date, consultation_fee) VALUES (?, NULL, ?, ?, ?)',
+        'iiss',
+        [$patient_id, $schedule_id, today(), $fee]
     );
-    return [$appointment_number, null, $fee];
+    return [null, null, $fee];
 }
 
 /** Book a session for an existing patient in its own transaction. */
@@ -293,8 +293,8 @@ function book_session(int $patient_id, int $schedule_id): array
         return [$appointment_number, null, $fee];
     } catch (mysqli_sql_exception $e) {
         db()->rollback();
-        if ($e->getCode() === 1062) { // duplicate key: someone took the number at the same moment
-            return [null, 'Someone booked at the same moment. Please try again.', null];
+        if ($e->getCode() === 1062) {
+            return [null, 'You have already booked this session. Please refresh your bookings.', null];
         }
         throw $e;
     }
@@ -501,7 +501,7 @@ function session_details_popup(int $schedule_id, string $closeHref, ?int $onlyDo
     $patients = db_all(
         'SELECT appointments.appointment_number, appointments.consultation_status, patients.patient_id, patients.patient_name, patients.patient_phone_number
          FROM appointments INNER JOIN patients ON patients.patient_id = appointments.patient_id
-         WHERE appointments.schedule_id = ? ORDER BY appointments.appointment_number',
+         WHERE appointments.schedule_id = ? ORDER BY (appointments.appointment_number IS NULL), appointments.appointment_number',
         'i',
         [$schedule_id]
     );
@@ -514,7 +514,7 @@ function session_details_popup(int $schedule_id, string $closeHref, ?int $onlyDo
         $rows .= '<tr>
             <td>P-' . (int) $p['patient_id'] . '</td>
             <td style="font-weight:600;">' . hs($p['patient_name'], 25) . '</td>
-            <td class="appo-num">' . (int) $p['appointment_number'] . '</td>
+            <td class="appo-num">' . h(appointment_token_label($p['appointment_number'])) . '</td>
             <td>' . h(fmt_mobile($p['patient_phone_number'])) . '</td>
             <td>' . consultation_status_badge($p['consultation_status']) . '</td>
         </tr>';
@@ -534,7 +534,7 @@ function session_details_popup(int $schedule_id, string $closeHref, ?int $onlyDo
                         <tr>
                             <th class="table-headin">Patient ID</th>
                             <th class="table-headin">Patient Name</th>
-                            <th class="table-headin">Appointment No.</th>
+                            <th class="table-headin">Token / Booking</th>
                             <th class="table-headin">Mobile Number</th>
                             <th class="table-headin">Status</th>
                         </tr>

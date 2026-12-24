@@ -78,8 +78,7 @@ try {
     check_database((int) $db->query('SELECT COUNT(*) FROM patients')->fetch_row()[0] === 5, 'Demo patient count');
     check_database((int) $db->query('SELECT COUNT(*) FROM schedules')->fetch_row()[0] === 4, 'Demo schedule count');
     check_database((int) $db->query('SELECT COUNT(*) FROM appointments')->fetch_row()[0] === 8, 'Demo appointment count');
-    check_database((int) $db->query('SELECT COUNT(*) FROM schedules WHERE series_id IS NULL AND is_active = 1')->fetch_row()[0] === 4, 'One-time sessions are active by default');
-    check_database((int) $db->query('SELECT COUNT(*) FROM schema_migrations')->fetch_row()[0] === 2, 'Both migrations are recorded');
+    check_database((int) $db->query('SELECT COUNT(*) FROM schema_migrations')->fetch_row()[0] === 2, 'All migrations are recorded');
     $db->close();
 
     require $root . '/app/Config/config.php';

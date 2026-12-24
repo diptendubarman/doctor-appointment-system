@@ -7,6 +7,7 @@ AppointTo is a PHP, MySQL/MariaDB, HTML and CSS application for online doctor ap
 - Administrators add doctors, specialties, sessions and manage appointments.
 - Doctors view their patients, sessions and consultations.
 - Patients create accounts, search doctors and book sessions.
+- New bookings are general appointments by default. The clinic issues a numbered token after an administrator confirms the full consultation fee was paid in advance.
 - Indian mobile numbers, Aadhaar validation, IST dates and INR consultation fees.
 - Consultation completion and admin payment collection.
 - CSRF protection, prepared statements and role-based access.
@@ -57,11 +58,10 @@ Change these passwords before production use.
 
 ## Database and seeders
 
-The database schema is built from these migrations:
+The initial schema and follow-up database changes are stored in `app/Database/Migrations/`. The advance-token change is in:
 
 ```text
-app/Database/Migrations/20261219000000_create_initial_database.php
-app/Database/Migrations/20261220000000_add_recurring_schedules.sql
+20261220000000_general_appointments_and_advance_tokens.sql
 ```
 
 There are two PHP seeders:

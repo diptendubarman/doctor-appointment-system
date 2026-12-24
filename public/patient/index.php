@@ -131,7 +131,7 @@ layout_start(ROLE_PATIENT, 'index.php', $account, 'Home');
                                                 <?php echo empty_row(4, 'Nothing to show here!', 'schedule.php', 'Book a Doctor'); ?>
                                                 <?php else: foreach ($upcomingBookings as $row): ?>
                                                     <tr>
-                                                        <td style="padding:30px;font-size:25px;font-weight:700;"> &nbsp;<?php echo (int) $row['appointment_number']; ?></td>
+                                                        <td style="padding:30px;font-size:18px;font-weight:700;"> &nbsp;<?php echo h(appointment_token_label($row['appointment_number'])); ?></td>
                                                         <td style="padding:20px;"> &nbsp;<?php echo hs($row['title'], 30); ?></td>
                                                         <td><?php echo hs($row['doctor_name'], 20); ?></td>
                                                         <td style="text-align:center;"><?php echo h(fmt_date($row['schedule_date']) . ' ' . fmt_time($row['schedule_time'])); ?></td>

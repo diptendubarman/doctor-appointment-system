@@ -22,7 +22,7 @@ if ($filterDoc > 0) {
 $from = ' FROM schedules INNER JOIN appointments ON schedules.schedule_id = appointments.schedule_id'
     . ($where ? ' WHERE ' . implode(' AND ', $where) : '');
 // Ends on unique columns, so every row lands on exactly one page.
-$order = ' ORDER BY schedules.schedule_date DESC, schedules.schedule_time DESC, schedules.schedule_id DESC, appointments.appointment_number ASC';
+$order = ' ORDER BY schedules.schedule_date DESC, schedules.schedule_time DESC, schedules.schedule_id DESC, (appointments.appointment_number IS NULL), appointments.appointment_number ASC';
 
 $totalAppointments = (int) db_value('SELECT COUNT(*) FROM appointments');
 $pager = paginate($where ? (int) db_value('SELECT COUNT(*)' . $from, $types, $params) : $totalAppointments);
@@ -64,7 +64,7 @@ layout_start(ROLE_ADMIN, 'appointment.php', $account, 'Appointment Manager');
                             <thead>
                                 <tr>
                                     <th class="table-headin">Patient Name</th>
-                                    <th class="table-headin">Appointment Number</th>
+                                    <th class="table-headin">Token / Booking</th>
                                     <th class="table-headin">Doctor</th>
                                     <th class="table-headin">Session Title</th>
                                     <th class="table-headin" style="font-size:10px">Session Date &amp; Time</th>
@@ -80,7 +80,7 @@ layout_start(ROLE_ADMIN, 'appointment.php', $account, 'Appointment Manager');
                                     <?php else: foreach ($appointments as $row): ?>
                                         <tr>
                                             <td style="font-weight:600;"> &nbsp;<?php echo hs($row['patient_name'], 25); ?></td>
-                                            <td style="text-align:center;font-size:23px;font-weight:500; color: var(--btnnicetext);"><?php echo (int) $row['appointment_number']; ?></td>
+                                            <td style="text-align:center;font-size:15px;font-weight:500; color: var(--btnnicetext);"><?php echo h(appointment_token_label($row['appointment_number'])); ?></td>
                                             <td><?php echo hs($row['doctor_name'], 25); ?></td>
                                             <td><?php echo hs($row['title'], 15); ?></td>
                                             <td style="text-align:center;font-size:12px;"><?php echo h(fmt_date($row['schedule_date'])); ?><br><?php echo h(fmt_time($row['schedule_time'])); ?></td>
@@ -90,8 +90,11 @@ layout_start(ROLE_ADMIN, 'appointment.php', $account, 'Appointment Manager');
                                             <td>
                                                 <div class="consultation-row-actions">
                                                     <?php echo consultation_actions($row); ?>
-                                                    <?php if ($row['consultation_status'] === 'scheduled'): ?>
+                                                    <?php echo advance_payment_link($row); ?>
+                                                    <?php if ($row['consultation_status'] === 'scheduled' && $row['payment_status'] !== 'paid'): ?>
                                                     <a href="?action=drop&amp;id=<?php echo (int) $row['appointment_id']; ?>" class="non-style-link"><button class="btn-primary-soft btn button-icon btn-delete" style="padding-left: 40px;padding-top: 12px;padding-bottom: 12px;margin-top: 10px;"><span class="tn-in-text">Cancel</span></button></a>
+                                                    <?php elseif ($row['consultation_status'] === 'scheduled'): ?>
+                                                    <small>Prepaid booking; contact the clinic about cancellation and refund.</small>
                                                     <?php endif; ?>
                                                 </div>
                                             </td>
@@ -165,8 +168,9 @@ if ($action === 'add') {
         $body = 'Patient: <b>' . h($info['patient_name']) . '</b><br>
                  Session: <b>' . h($info['title']) . '</b> with ' . h($info['doctor_name']) . '<br>
                  ' . h(fmt_date($info['schedule_date']) . ' at ' . fmt_time($info['schedule_time'])) . '<br><br>
-                 Appointment Number: <b style="font-size:22px">' . (int) $info['appointment_number'] . '</b><br>
-                 Consultation Fee: <b>' . h(fmt_fee($info['fee'])) . '</b> (paid at the clinic)';
+                 Booking Type: <b>' . h(appointment_token_label($info['appointment_number'])) . '</b><br>
+                 Consultation Fee: <b>' . h(fmt_fee($info['fee'])) . '</b><br>
+                 ' . ((float) $info['fee'] > 0 ? 'A token will be issued after the clinic confirms full advance payment.' : 'This free consultation remains a general appointment.');
         if ($info['new_patient']) {
             $body .= '<br><br>A patient account was created. Login email: <b>' . h($info['patient_email']) . '</b>';
             if ($info['generated_password'] !== null) {
@@ -182,7 +186,8 @@ if ($action === 'add') {
         'SELECT patients.patient_name, appointments.appointment_number, schedules.title FROM appointments
          INNER JOIN patients ON patients.patient_id = appointments.patient_id
          INNER JOIN schedules ON schedules.schedule_id = appointments.schedule_id
-         WHERE appointments.consultation_status = \'scheduled\' AND appointments.appointment_id = ?',
+         LEFT JOIN payments ON payments.appointment_id = appointments.appointment_id
+         WHERE appointments.consultation_status = \'scheduled\' AND appointments.appointment_id = ? AND COALESCE(payments.payment_status, \'pending\') <> \'paid\'',
         'i',
         [$id]
     );
@@ -192,7 +197,7 @@ if ($action === 'add') {
             'You want to cancel this appointment<br><br>
              Patient Name: &nbsp;<b>' . hs($appointment['patient_name'], 40) . '</b><br>
              Session: &nbsp;<b>' . hs($appointment['title'], 40) . '</b><br>
-             Appointment Number: &nbsp;<b>' . (int) $appointment['appointment_number'] . '</b><br><br>',
+             Booking Type: &nbsp;<b>' . h(appointment_token_label($appointment['appointment_number'])) . '</b><br><br>',
             'delete-appointment.php',
             ['id' => $id],
             'appointment.php'
@@ -201,4 +206,5 @@ if ($action === 'add') {
 }
 
 echo admin_payment_prompt('appointment.php');
+echo admin_advance_payment_prompt('appointment.php');
 page_end();

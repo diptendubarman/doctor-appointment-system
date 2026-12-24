@@ -101,7 +101,7 @@ layout_start($role, 'today.php', $account, "Today's Overview");
                     <table width="93%" class="sub-table scrolldown data-table" border="0">
                         <thead><tr>
                             <th class="table-headin" scope="col">Patient Name</th>
-                            <th class="table-headin" scope="col">Appointment Number</th>
+                            <th class="table-headin" scope="col">Token / Booking</th>
                             <th class="table-headin" scope="col">Doctor / Session</th>
                             <th class="table-headin" scope="col">Time</th>
                             <th class="table-headin" scope="col">Status</th>
@@ -114,7 +114,7 @@ layout_start($role, 'today.php', $account, "Today's Overview");
                         <?php else: foreach ($data['appointments'] as $row): ?>
                             <tr>
                                 <td style="font-weight:600"><?php echo hs($row['patient_name'], 25); ?></td>
-                                <td style="text-align:center;font-size:23px;font-weight:500;color:var(--btnnicetext)"><?php echo (int) $row['appointment_number']; ?></td>
+                                <td style="text-align:center;font-size:15px;font-weight:500;color:var(--btnnicetext)"><?php echo h(appointment_token_label($row['appointment_number'])); ?></td>
                                 <td><?php echo hs($row['doctor_name'], 25); ?><br><small><?php echo hs($row['title'], 30); ?></small></td>
                                 <td><?php echo h(fmt_time($row['schedule_time'])); ?></td>
                                 <td><?php echo consultation_status_badge($row['consultation_status']); ?></td>

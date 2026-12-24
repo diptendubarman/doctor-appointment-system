@@ -54,6 +54,12 @@ function hs($value, int $length): string
     return h($value);
 }
 
+/** Display a token number, or identify a booking that has no token yet. */
+function appointment_token_label($number): string
+{
+    return $number === null ? 'General appointment' : 'Token #' . (int) $number;
+}
+
 function redirect(string $url): void
 {
     header('Location: ' . $url);

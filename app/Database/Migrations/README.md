@@ -1,7 +1,13 @@
 # AppointTo database migrations
 
-- `20261219000000_create_initial_database.php` creates the base schema.
-- `20261220000000_add_recurring_schedules.sql` adds daily and weekly series and session deactivation. Existing sessions keep their bookings and start as active one-time sessions.
+The initial migration creates the fresh schema, and later migrations update existing installations:
+
+```text
+20261219000000_create_initial_database.php
+20261220000000_general_appointments_and_advance_tokens.sql
+```
+
+It creates the schema for `web_users`, `admins`, `specialties`, `doctors`, `patients`, `schedules`, `appointments` and `payments`. The later migration allows general appointments without a token number.
 
 Run:
 

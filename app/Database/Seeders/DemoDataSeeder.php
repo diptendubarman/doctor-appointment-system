@@ -68,7 +68,7 @@ final class DemoDataSeeder
             throw new RuntimeException('No specialties found. Run php bin/seed.php init first.');
         }
         $hash = password_hash('DemoPass123!', PASSWORD_BCRYPT);
-        $login = $doctor = $patient = $schedule = $appointment = null;
+        $login = $doctor = $patient = $schedule = $appointment = $payment = null;
         $db->begin_transaction();
         try {
             $login = $db->prepare('INSERT INTO web_users (email, user_type) VALUES (?, ?)');
@@ -76,6 +76,7 @@ final class DemoDataSeeder
             $patient = $db->prepare('INSERT INTO patients (patient_email, patient_name, patient_password_hash, patient_address, aadhaar_number, date_of_birth, patient_phone_number) VALUES (?, ?, ?, ?, NULL, ?, ?)');
             $schedule = $db->prepare('INSERT INTO schedules (doctor_id, title, schedule_date, schedule_time, maximum_patients) VALUES (?, ?, ?, ?, ?)');
             $appointment = $db->prepare('INSERT INTO appointments (patient_id, appointment_number, schedule_id, booking_date, consultation_fee) VALUES (?, ?, ?, ?, ?)');
+            $payment = $db->prepare("INSERT INTO payments (appointment_id, doctor_id, payment_amount, payment_status, payment_created_at, payment_collected_at) VALUES (?, ?, ?, 'paid', ?, ?)");
             $doctorIds = $patientIds = $scheduleIds = [];
             foreach ($data['doctors'] as $index => $row) {
                 $type = 'd';
@@ -105,13 +106,19 @@ final class DemoDataSeeder
                 $scheduleId = $scheduleIds[$row['schedule']];
                 $appointment->bind_param('iiisd', $patientId, $row['token'], $scheduleId, $row['date'], $row['fee']);
                 $appointment->execute();
+                $appointmentId = (int) $db->insert_id;
+                $doctorId = $doctorIds[$data['schedules'][$row['schedule']]['doctor']];
+                $paidAt = date('Y-m-d H:i:s');
+                $fee = (string) $row['fee'];
+                $payment->bind_param('iisss', $appointmentId, $doctorId, $fee, $paidAt, $paidAt);
+                $payment->execute();
             }
             $db->commit();
         } catch (Throwable $e) {
             $db->rollback();
             throw $e;
         } finally {
-            foreach ([$login, $doctor, $patient, $schedule, $appointment] as $statement) {
+            foreach ([$login, $doctor, $patient, $schedule, $appointment, $payment] as $statement) {
                 if ($statement instanceof mysqli_stmt) {
                     $statement->close();
                 }

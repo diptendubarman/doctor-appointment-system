@@ -1402,6 +1402,10 @@ img {
   background-color: var(--btnice);
 }
 
+.booking-side .booking-number-general {
+  font-size: 38px;
+}
+
 .booking-note {
   margin: var(--space-3) 0 var(--space-4);
   font-size: 13px;

@@ -102,7 +102,7 @@ layout_start(ROLE_ADMIN, 'index.php', $account, 'Dashboard');
                             <table width="100%" class="sub-table scrolldown data-table" border="0">
                                 <thead>
                                     <tr>
-                                        <th class="table-headin" style="font-size: 12px;">Appointment Number</th>
+                                        <th class="table-headin" style="font-size: 12px;">Token / Booking</th>
                                         <th class="table-headin">Patient Name</th>
                                         <th class="table-headin">Doctor</th>
                                         <th class="table-headin">Session</th>
@@ -113,7 +113,7 @@ layout_start(ROLE_ADMIN, 'index.php', $account, 'Dashboard');
                                         <?php echo empty_row(4, 'No appointments in the next 7 days.', 'appointment.php', 'Show all Appointments'); ?>
                                         <?php else: foreach ($upcomingAppointments as $row): ?>
                                             <tr>
-                                                <td style="text-align:center;font-size:23px;font-weight:500; color: var(--btnnicetext);padding:20px;"><?php echo (int) $row['appointment_number']; ?></td>
+                                                <td style="text-align:center;font-size:15px;font-weight:500; color: var(--btnnicetext);padding:20px;"><?php echo h(appointment_token_label($row['appointment_number'])); ?></td>
                                                 <td style="font-weight:600;"> &nbsp;<?php echo hs($row['patient_name'], 25); ?></td>
                                                 <td style="font-weight:600;"> &nbsp;<?php echo hs($row['doctor_name'], 25); ?></td>
                                                 <td><?php echo hs($row['title'], 15); ?></td>

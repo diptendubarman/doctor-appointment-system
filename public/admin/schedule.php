@@ -121,10 +121,8 @@ if ($action === 'add-session') {
                 <div class="form-grid">
                     ' . form_row('Session Title', '<input type="text" id="title" name="title" class="input-text" placeholder="e.g. Morning OPD" value="' . h($v['title'] ?? '') . '" maxlength="255" required>', 'title') . '
                     ' . form_row('Select Doctor', '<select id="doctor_id" name="doctor_id" class="box" required><option value="" disabled' . (empty($v['doctor_id']) ? ' selected' : '') . ' hidden>Choose a doctor from the list</option>' . doctor_options(isset($v['doctor_id']) ? (int) $v['doctor_id'] : null) . '</select>', 'doctor_id', true) . '
-                    ' . form_row('Maximum Number of Patients', '<input type="number" id="maximum_patients" name="maximum_patients" class="input-text" min="1" max="500" placeholder="The last appointment number for this session" value="' . h($v['maximum_patients'] ?? '') . '" required>', 'maximum_patients', true) . '
-                    ' . form_row('Repeat', '<select id="frequency" name="frequency" class="box" required>' . $frequencyOptions . '</select>', 'frequency') . '
-                    <div id="weekly-fields" style="grid-column: 1 / -1;">' . $weekdayInputs . '</div>
-                    ' . form_row('Date / Start Date', '<input type="date" id="date" name="date" class="input-text" min="' . h(today()) . '" value="' . h($v['date'] ?? '') . '" required>', 'date', true) . '
+                    ' . form_row('Maximum Number of Patients', '<input type="number" id="maximum_patients" name="maximum_patients" class="input-text" min="1" max="500" placeholder="Maximum bookings in this session" value="' . h($v['maximum_patients'] ?? '') . '" required>', 'maximum_patients', true) . '
+                    ' . form_row('Session Date', '<input type="date" id="date" name="date" class="input-text" min="' . h(today()) . '" value="' . h($v['date'] ?? '') . '" required>', 'date', true) . '
                     ' . form_row('Session Time', '<input type="time" id="time" name="time" class="input-text" value="' . h($v['time'] ?? '') . '" required>', 'time', true) . '
                 </div>' . popup_form_close('schedule.php', 'Add Session');
     ?>

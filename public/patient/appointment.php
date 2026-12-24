@@ -68,7 +68,7 @@ layout_start(ROLE_PATIENT, 'appointment.php', $account, 'My Bookings');
                                                             </div>
                                                             <div class="h1-search"><?php echo hs($row['title'], 21); ?><br></div>
                                                             <div class="h3-search">
-                                                                Appointment Number:<div class="h1-search"><?php echo (int) $row['appointment_number']; ?></div>
+                                                                <?php echo $row['appointment_number'] === null ? 'Appointment Type:' : 'Token Number:'; ?><div class="h1-search"><?php echo h(appointment_token_label($row['appointment_number'])); ?></div>
                                                             </div>
                                                             <div class="h3-search"><?php echo hs($row['doctor_name'], 30); ?></div>
                                                             <div class="h4-search">
@@ -76,8 +76,10 @@ layout_start(ROLE_PATIENT, 'appointment.php', $account, 'My Bookings');
                                                                 Consultation Fee: <b><?php echo h(fmt_fee($row['consultation_fee'])); ?></b>
                                                             </div>
                                                             <br>
-                                                            <?php if ($upcoming): ?>
+                                                            <?php if ($upcoming && $row['payment_status'] !== 'paid'): ?>
                                                                 <a href="?action=drop&amp;id=<?php echo (int) $row['appointment_id']; ?>"><button class="login-btn btn-primary-soft btn" style="padding-top:11px;padding-bottom:11px;width:100%"><span class="tn-in-text">Cancel Booking</span></button></a>
+                                                            <?php elseif ($upcoming): ?>
+                                                                <span class="consultation-completed-time">Prepaid bookings cannot be canceled online; contact the clinic about cancellation and refund.</span>
                                                             <?php else: ?>
                                                                 <span class="consultation-completed-time"><?php echo $row['consultation_status'] === 'completed' ? 'Consultation completed' : 'Session date passed'; ?></span>
                                                             <?php endif; ?>
@@ -103,12 +105,13 @@ layout_end();
 $action = get_str('action');
 
 if ($action === 'booking-added') {
-    $number = flash_get('booked_number');
     $fee = flash_get('booked_fee');
     echo popup_message(
         'Booking successful.',
-        $number !== null ? 'Your appointment number is <b>' . (int) $number . '</b>.'
-            . ($fee === null ? '' : ((float) $fee > 0 ? '<br>Please pay the consultation fee of <b>' . h(fmt_inr((float) $fee)) . '</b> at the clinic.' : '<br>This consultation is free.')) : '',
+        'Your booking is a <b>general appointment</b>.'
+            . ($fee === null ? '' : ((float) $fee > 0
+                ? '<br>A token is issued after the clinic confirms advance payment of <b>' . h(fmt_inr((float) $fee)) . '</b>.'
+                : '<br>This consultation is free, so it remains a general appointment.')),
         'appointment.php'
     );
 } elseif ($action === 'drop') {
@@ -117,7 +120,9 @@ if ($action === 'booking-added') {
         'SELECT schedules.title, doctors.doctor_name FROM appointments
          INNER JOIN schedules ON schedules.schedule_id = appointments.schedule_id
          INNER JOIN doctors ON doctors.doctor_id = schedules.doctor_id
-         WHERE appointments.appointment_id = ? AND appointments.patient_id = ? AND appointments.consultation_status = \'scheduled\'',
+         LEFT JOIN payments ON payments.appointment_id = appointments.appointment_id
+         WHERE appointments.appointment_id = ? AND appointments.patient_id = ? AND appointments.consultation_status = \'scheduled\'
+           AND COALESCE(payments.payment_status, \'pending\') <> \'paid\'',
         'ii',
         [$id, $patient_id]
     );

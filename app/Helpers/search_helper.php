@@ -237,7 +237,7 @@ function search_appointments(string $where, string $types, array $params, int $l
     return array_map(
         fn($r) => [
             // A patient's own bookings are named after the session, not after themselves.
-            'title' => ($ownBookings ? $r['title'] : $r['patient_name']) . ' · #' . (int) $r['appointment_number'],
+            'title' => ($ownBookings ? $r['title'] : $r['patient_name']) . ' · ' . appointment_token_label($r['appointment_number']),
             'sub' => ($ownBookings ? '' : $r['title'] . ' · ') . $r['doctor_name'] . ' · ' . fmt_date($r['schedule_date']) . ' ' . fmt_time($r['schedule_time']),
             'url' => $url($r),
         ],

@@ -5,8 +5,7 @@ $account = require_role(ROLE_PATIENT);
 $schedule_id = get_int('id');
 $session = db_one(
     'SELECT schedules.*, doctors.doctor_name, doctors.doctor_email, doctors.consultation_fee, specialties.specialty_name,
-            (SELECT COUNT(*) FROM appointments WHERE appointments.schedule_id = schedules.schedule_id) AS booked,
-            (SELECT COALESCE(MAX(appointment_number), 0) + 1 FROM appointments WHERE appointments.schedule_id = schedules.schedule_id) AS nextnum
+            (SELECT COUNT(*) FROM appointments WHERE appointments.schedule_id = schedules.schedule_id) AS booked
      FROM schedules
      INNER JOIN doctors ON schedules.doctor_id = doctors.doctor_id
      LEFT JOIN specialties ON specialties.specialty_id = doctors.specialty_id
@@ -27,9 +26,7 @@ if ($session === null) {
 } elseif ($session['schedule_date'] < today()) {
     $problem = 'This session has already taken place.';
 } elseif ($existing !== null) {
-    $problem = 'You have already booked this session. Your appointment number is ' . (int) $existing['appointment_number'] . '.';
-} elseif (!$session['is_active']) {
-    $problem = 'This session is closed to new bookings.';
+    $problem = 'You have already booked this session. Your booking is ' . appointment_token_label($existing['appointment_number']) . '.';
 } elseif ((int) $session['booked'] >= (int) $session['maximum_patients']) {
     $problem = 'Sorry, this session is fully booked. Please choose another session.';
 }
@@ -69,14 +66,14 @@ layout_start(ROLE_PATIENT, 'schedule.php', $account, 'Review Booking');
                                     <div class="booking-fee">
                                         <span>Consultation Fee</span>
                                         <strong><?php echo h(fmt_fee($session['consultation_fee'])); ?></strong>
-                                        <?php if ((float) $session['consultation_fee'] > 0): ?><small>Pay at the clinic</small><?php endif; ?>
+                                        <?php if ((float) $session['consultation_fee'] > 0): ?><small>Pay the full fee in advance for a numbered token. Otherwise, this remains a general appointment.</small><?php endif; ?>
                                     </div>
                                 </section>
                                 <aside class="dashboard-items search-items booking-card booking-side">
-                                    <h2 class="h1-search booking-card-title">Your Appointment Number</h2>
-                                    <div class="dashboard-icons booking-number"><?php echo (int) $session['nextnum']; ?></div>
-                                    <p class="booking-note">Final number is confirmed when you book.</p>
-                                    <input type="submit" class="login-btn btn-primary btn btn-book" value="Book Now">
+                                    <h2 class="h1-search booking-card-title">Appointment Type</h2>
+                                    <div class="dashboard-icons booking-number booking-number-general">General</div>
+                                    <p class="booking-note"><?php echo (float) $session['consultation_fee'] > 0 ? 'A token is issued after the clinic confirms advance payment.' : 'No fee is due; this is a general appointment.'; ?></p>
+                                    <input type="submit" class="login-btn btn-primary btn btn-book" value="Book General Appointment">
                                 </aside>
                             </form>
                         <?php endif; ?>
